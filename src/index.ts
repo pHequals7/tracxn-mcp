@@ -1,8 +1,9 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { InitializeRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import dotenv from 'dotenv';
-import { registerTracxnTools } from './handlers/tools';
-import { registerTracxnResources } from './handlers/resources';
+import { registerTracxnTools } from './handlers/tools.js';
+import { registerTracxnResources } from './handlers/resources.js';
 
 // Load environment variables
 dotenv.config();
@@ -22,6 +23,21 @@ async function main() {
     }
   );
 
+  // Handle initialization
+  server.setRequestHandler(InitializeRequestSchema, async (request) => {
+    return {
+      protocolVersion: "2024-11-05",
+      capabilities: {
+        tools: {},
+        resources: {},
+      },
+      serverInfo: {
+        name: "tracxn-mcp",
+        version: "1.0.0",
+      },
+    };
+  });
+
   // Register tools and resources
   await registerTracxnTools(server);
   await registerTracxnResources(server);
@@ -29,7 +45,6 @@ async function main() {
   // Start the server
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  console.log('Tracxn MCP server running on stdio');
 }
 
 main().catch((error) => {

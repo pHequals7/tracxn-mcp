@@ -5,17 +5,40 @@ import axios from 'axios';
 
 // Create axios instance with base configuration
 const tracxnClient = axios.create({
-  baseURL: 'https://platform.tracxn.com/a/api',
+  baseURL: 'https://platform.tracxn.com/api/2.2/playground',
   headers: {
     'Authorization': `Bearer ${process.env.TRACXN_API_KEY}`,
     'Content-Type': 'application/json',
+    'Accept': 'application/json',
   },
 });
 
-// Add retry logic with exponential backoff
+// Add request interceptor for debugging
+tracxnClient.interceptors.request.use(
+  (config) => {
+    console.error(`Making request to: ${config.method?.toUpperCase()} ${config.url}`);
+    console.error(`Headers:`, config.headers);
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// Add response interceptor for better error handling
 tracxnClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    console.error(`Response status: ${response.status}`);
+    console.error(`Response headers:`, response.headers);
+    return response;
+  },
   async (error) => {
+    console.error(`Request failed:`, error.message);
+    if (error.response) {
+      console.error(`Response status: ${error.response.status}`);
+      console.error(`Response data:`, error.response.data);
+    }
+    
     if (error.response?.status === 429) {
       const retryAfter = error.response.headers['retry-after'] || 5;
       const jitter = Math.random() * 1000;
@@ -57,9 +80,11 @@ export async function registerTracxnTools(server: Server) {
   };
 
   // Register the tool with the server
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: [getCompanyTool]
-  }));
+  server.setRequestHandler(ListToolsRequestSchema, async (request) => {
+    return {
+      tools: [getCompanyTool]
+    };
+  });
 
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const { name, arguments: args } = request.params;
@@ -69,14 +94,39 @@ export async function registerTracxnTools(server: Server) {
     if (name !== 'get_company') {
       throw new Error(`Unknown tool: ${name}`);
     }
+    
+    // Check if API key is available
+    if (!process.env.TRACXN_API_KEY) {
+      throw new Error('TRACXN_API_KEY environment variable is not set');
+    }
+    
     const toolArgs = args as unknown as ToolArgs;
     if (!toolArgs.companyId) {
       throw new Error('companyId is required');
     }
-    const response = await tracxnClient.get(`/companies/${toolArgs.companyId}`);
-    return {
-      content: [{ type: 'text', text: JSON.stringify(response.data) }],
-      isError: false
-    };
+    
+    try {
+      const response = await tracxnClient.get(`/companies/${toolArgs.companyId}`);
+      
+      // Check if response is HTML (login page)
+      if (typeof response.data === 'string' && response.data.includes('<!DOCTYPE html>')) {
+        throw new Error('Received HTML response instead of JSON. This usually means authentication failed. Please check your API key.');
+      }
+      
+      return {
+        content: [{ type: 'text', text: JSON.stringify(response.data, null, 2) }],
+        isError: false
+      };
+    } catch (error: any) {
+      if (error.response?.status === 401) {
+        throw new Error('Authentication failed. Please check your API key.');
+      } else if (error.response?.status === 403) {
+        throw new Error('Access forbidden. Please check your API key permissions.');
+      } else if (error.response?.status === 404) {
+        throw new Error(`Company with ID ${toolArgs.companyId} not found.`);
+      } else {
+        throw new Error(`API request failed: ${error.message}`);
+      }
+    }
   });
 } 

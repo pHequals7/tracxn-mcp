@@ -51,9 +51,11 @@ export async function registerTracxnResources(server: Server) {
   };
 
   // Register the resource with the server
-  server.setRequestHandler(ListResourcesRequestSchema, async () => ({
-    resources: [tracxnResource]
-  }));
+  server.setRequestHandler(ListResourcesRequestSchema, async (request) => {
+    return {
+      resources: [tracxnResource]
+    };
+  });
 
   server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
     const { uri, params } = request.params;

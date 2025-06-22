@@ -11,7 +11,8 @@
     "allowJs": true,
     "resolveJsonModule": true,
     "declaration": true,
-    "sourceMap": true
+    "sourceMap": true,
+    "moduleDetection": "force"
   },
   "ts-node": {
     "esm": true,
