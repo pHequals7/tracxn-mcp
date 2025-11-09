@@ -2,6 +2,10 @@
 
 A Model Context Protocol (MCP) server that wraps the Tracxn REST API, providing a standardized interface for LLMs to interact with Tracxn data.
 
+<a href="https://glama.ai/mcp/servers/@pHequals7/tracxn-mcp">
+  <img width="380" height="200" src="https://glama.ai/mcp/servers/@pHequals7/tracxn-mcp/badge" alt="Tracxn Server MCP server" />
+</a>
+
 ## Prerequisites
 
 - Node.js 20 or higher
